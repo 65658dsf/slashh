@@ -15,6 +15,7 @@ public record SlashEffectPacket(double x, double y, double z, float rollDeg, flo
     public static final int SWEEP = 4;
     public static final int SPRAY = 8;
     public static final int OFFHAND = 16;
+    public static final int HOLD = 32;
 
     public boolean has(int flag) {
         return (flags & flag) != 0;

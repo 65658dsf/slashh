@@ -6,7 +6,7 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class SlashNetwork {
-    private static final String PROTOCOL_VERSION = "5";
+    private static final String PROTOCOL_VERSION = "7";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(Slashh.MODID, "main"),
@@ -20,5 +20,6 @@ public final class SlashNetwork {
 
     public static void register() {
         CHANNEL.registerMessage(0, SlashEffectPacket.class, SlashEffectPacket::encode, SlashEffectPacket::decode, SlashEffectPacket::handle);
+        CHANNEL.registerMessage(1, SlashReleasePacket.class, SlashReleasePacket::encode, SlashReleasePacket::decode, SlashReleasePacket::handle);
     }
 }

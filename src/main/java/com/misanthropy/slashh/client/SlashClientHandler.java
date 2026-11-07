@@ -19,6 +19,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public final class SlashClientHandler {
@@ -49,6 +50,9 @@ public final class SlashClientHandler {
         }
     }
 
+    private record Held(int attacker, int target, WoundParticle particle) {}
+
+    private static final List<Held> HELD = new ArrayList<>();
     private static long capTick = Long.MIN_VALUE;
     private static int spawnedThisTick = 0;
 
@@ -56,7 +60,7 @@ public final class SlashClientHandler {
 
     private static boolean ready(ClientLevel level) {
         if (!SlashClientConfig.show || level == null || SlashClientEvents.slash == null) return false;
-        long now = level.getGameTime();
+        long now = Minecraft.getInstance().gui.getGuiTicks();
         if (now != capTick) {
             capTick = now;
             spawnedThisTick = 0;
@@ -147,8 +151,22 @@ public final class SlashClientHandler {
 
     private static void wound(ClientLevel level, SlashEffectPacket m, Vec3 at, Vec3 dir, Vec3 bulge, float length, int delay, int rgb, boolean crit, float alpha) {
         if (SlashClientEvents.wound == null) return;
-        add(new WoundParticle(level, SlashClientEvents.wound, level.getEntity(m.target()), at, dir, bulge, length, crit,
-                m.rgb() == LIGHTNING, delay, rgb >= 0 ? rgb : crit ? CRIT : PLAIN, alpha));
+        WoundParticle particle = new WoundParticle(level, SlashClientEvents.wound, level.getEntity(m.target()), at, dir, bulge, length, crit,
+                m.rgb() == LIGHTNING, delay, rgb >= 0 ? rgb : crit ? CRIT : PLAIN, alpha);
+        if (m.has(SlashEffectPacket.HOLD)) {
+            HELD.removeIf(h -> !h.particle().isAlive());
+            particle.hold();
+            HELD.add(new Held(m.attacker(), m.target(), particle));
+        }
+        add(particle);
+    }
+
+    public static void release(int attacker, int target) {
+        HELD.removeIf(h -> {
+            if ((h.attacker() != attacker || target >= 0 && h.target() != target) && h.particle().isAlive()) return false;
+            h.particle().release();
+            return true;
+        });
     }
 
     private static float screenAngle(Vec3 dir) {

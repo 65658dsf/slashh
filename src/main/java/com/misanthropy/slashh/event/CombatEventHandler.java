@@ -6,6 +6,7 @@ import com.misanthropy.slashh.compat.CritHelper;
 import com.misanthropy.slashh.compat.SwingShape;
 import com.misanthropy.slashh.network.SlashEffectPacket;
 import com.misanthropy.slashh.network.SlashNetwork;
+import com.misanthropy.slashh.network.SlashReleasePacket;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -39,6 +40,7 @@ public final class CombatEventHandler {
     public static final TagKey<Item> QUICK = tag("quick");
 
     private static final float MAX_ROLL_DEGREES = 45.0f;
+    private static final float HELD_SCALE = 1.75f;
 
     private record Tint(int rgb, boolean spray, long tick) {}
 
@@ -60,7 +62,7 @@ public final class CombatEventHandler {
     }
 
     public static void tint(LivingEntity target, int rgb, boolean spray) {
-        TINTS.put(target.getId(), new Tint(rgb, spray, target.level().getGameTime()));
+        TINTS.put(target.getId(), new Tint(rgb, spray, now(target)));
     }
 
     @SubscribeEvent
@@ -71,16 +73,44 @@ public final class CombatEventHandler {
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onLivingHurt(LivingHurtEvent event) {
         LivingEntity target = event.getEntity();
-        Level level = target.level();
-        if (level.isClientSide) return;
-        long now = level.getGameTime();
+        if (target.level().isClientSide) return;
+        Tint tint = takeTint(target);
+        if (!(event.getSource().getDirectEntity() instanceof Player player) || target == player) return;
+        send(player, target, event.getAmount(), tint, 0, 1.0f);
+    }
+
+    public static void hold(Player player, LivingEntity target, float amount) {
+        if (target.level().isClientSide || target == player) return;
+        send(player, target, amount, takeTint(target), SlashEffectPacket.HOLD, HELD_SCALE);
+    }
+
+    public static void release(Player player) {
+        release(player, -1);
+    }
+
+    public static void release(Player player, int target) {
+        if (player.level().isClientSide) return;
+        SlashNetwork.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), new SlashReleasePacket(player.getId(), target));
+    }
+
+    private static long now(LivingEntity entity) {
+        return entity.getServer() != null ? entity.getServer().getTickCount() : entity.level().getGameTime();
+    }
+
+    private static Tint takeTint(LivingEntity target) {
+        long now = now(target);
         if (now != capTick) {
             capTick = now;
             SENT_THIS_TICK.clear();
             if (TINTS.size() > 256) TINTS.clear();
         }
-        Tint tint = TINTS.remove(target.getId());
-        if (!SlashConfig.enabled || !(event.getSource().getDirectEntity() instanceof Player player) || target == player) return;
+        return TINTS.remove(target.getId());
+    }
+
+    private static void send(Player player, LivingEntity target, float amount, Tint tint, int extraFlags, float scale) {
+        if (!SlashConfig.enabled) return;
+        Level level = target.level();
+        long now = now(target);
         ItemStack weapon = player.getMainHandItem();
         if (!slashes(weapon)) return;
 
@@ -103,9 +133,9 @@ public final class CombatEventHandler {
             float variance = heavy ? 10.0f + rng.nextFloat() * 20.0f : 15.0f + rng.nextFloat() * 30.0f;
             rollDeg = Mth.clamp((count % 2 == 0 ? 1.0f : -1.0f) * variance, -MAX_ROLL_DEGREES, MAX_ROLL_DEGREES);
         }
-        float size = (shape != null ? shape.length() : heavy ? 1.4f : quick ? 0.75f : 1.0f) * damageScale(event.getAmount());
+        float size = (shape != null ? shape.length() : heavy ? 1.4f : quick ? 0.75f : 1.0f) * damageScale(amount) * scale;
 
-        int flags = 0;
+        int flags = extraFlags;
         if (CritHelper.isCrit(player, target)) {
             flags |= SlashEffectPacket.CRIT;
             size *= 1.15f;

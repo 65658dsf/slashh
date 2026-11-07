@@ -1,11 +1,14 @@
 package com.misanthropy.slashh.particle;
 
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.client.particle.TextureSheetParticle;
+import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -19,7 +22,20 @@ public final class WoundParticle extends TextureSheetParticle {
     private static final double CARVE = 1.4;
     private static final double HOLD = 6.0;
     private static final double FADE = 4.0;
+    private static final double HOLD_AT = 1.5;
+    private static final int MAX_HELD = 12000;
     private static final float[][] LAYERS = {{2.3f, 0.38f, 0.0f}, {1.0f, 0.95f, 0.0f}, {0.42f, 1.0f, 0.9f}};
+    private static final ParticleRenderType WOUND_SHEET = new ParticleRenderType() {
+        @Override
+        public void begin(BufferBuilder builder, TextureManager textures) {
+            ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT.begin(builder, textures);
+        }
+
+        @Override
+        public void end(Tesselator tesselator) {
+            ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT.end(tesselator);
+        }
+    };
 
     private final @Nullable Entity anchor;
     private final Vec3 offset;
@@ -31,8 +47,15 @@ public final class WoundParticle extends TextureSheetParticle {
     private final float strength;
     private final boolean jitter;
     private final float[][] tint;
-    private final Vec3[] spine = new Vec3[SEGMENTS + 1];
-    private final Vec3[] across = new Vec3[SEGMENTS + 1];
+    private boolean held;
+    private int heldTicks;
+    private final double[] sx = new double[SEGMENTS + 1];
+    private final double[] sy = new double[SEGMENTS + 1];
+    private final double[] sz = new double[SEGMENTS + 1];
+    private final double[] ax = new double[SEGMENTS + 1];
+    private final double[] ay = new double[SEGMENTS + 1];
+    private final double[] az = new double[SEGMENTS + 1];
+    private final double[] taper = new double[SEGMENTS + 1];
 
     public WoundParticle(ClientLevel level, SpriteSet sprites, @Nullable Entity anchor, Vec3 center, Vec3 dir, Vec3 bulge, double length,
                          boolean crit, boolean jitter, int delay, int rgb, float alpha) {
@@ -61,47 +84,95 @@ public final class WoundParticle extends TextureSheetParticle {
         pickSprite(sprites);
     }
 
+    public void hold() {
+        this.held = true;
+    }
+
+    public void release() {
+        this.held = false;
+    }
+
     @Override
     public void tick() {
-        if (this.age++ >= this.lifetime || this.anchor != null && this.anchor.isRemoved()) remove();
+        if (this.anchor != null && this.anchor.isRemoved()) {
+            remove();
+            return;
+        }
+        if (this.held && ++this.heldTicks <= MAX_HELD && this.age >= this.delay + 2) return;
+        if (this.age++ >= this.lifetime) remove();
     }
 
     @Override
     public void render(VertexConsumer vc, Camera camera, float partialTicks) {
         double t = this.age + partialTicks - this.delay;
         if (t < 0.0) return;
+        if (this.held) t = Math.min(t, HOLD_AT);
         double head = ease(t / CARVE);
         double fade = t < HOLD ? 1.0 : 1.0 - (t - HOLD) / FADE;
         double flicker = t > 4.0 ? 0.85 + 0.15 * Math.sin(t * 9.0) : 1.0;
         float alpha = (float) (Mth.clamp(fade, 0.0, 1.0) * flicker) * this.strength;
         if (head < 0.004 || alpha <= 0.0f) return;
         Vec3 base = this.anchor == null ? this.offset : this.anchor.getPosition(partialTicks).add(this.offset);
-        Vec3 c = base.subtract(camera.getPosition());
+        Vec3 cam = camera.getPosition();
+        double cx = base.x - cam.x;
+        double cy = base.y - cam.y;
+        double cz = base.z - cam.z;
         double w = this.width * Mth.lerp(Mth.clamp(t - 1.5, 0.0, 1.0), 1.0, 0.55);
+        double[] sx = this.sx, sy = this.sy, sz = this.sz, ax = this.ax, ay = this.ay, az = this.az;
         for (int i = 0; i <= SEGMENTS; i++) {
             double d = (double) i / SEGMENTS * head - 0.5;
-            spine[i] = c.add(this.dir.scale(d * this.length)).add(this.bulge.scale(BEND * (1.0 - 4.0 * d * d) * this.length));
+            double ds = d * this.length;
+            double bs = BEND * (1.0 - 4.0 * d * d) * this.length;
+            sx[i] = cx + this.dir.x * ds + this.bulge.x * bs;
+            sy[i] = cy + this.dir.y * ds + this.bulge.y * bs;
+            sz[i] = cz + this.dir.z * ds + this.bulge.z * bs;
         }
         for (int i = 0; i <= SEGMENTS; i++) {
-            Vec3 tangent = spine[Math.min(SEGMENTS, i + 1)].subtract(spine[Math.max(0, i - 1)]);
-            Vec3 a = tangent.cross(spine[i]);
-            across[i] = a.lengthSqr() < 1.0e-12 ? this.bulge : a.normalize();
+            int n = Math.min(SEGMENTS, i + 1);
+            int p = Math.max(0, i - 1);
+            double tx = sx[n] - sx[p], ty = sy[n] - sy[p], tz = sz[n] - sz[p];
+            double x = ty * sz[i] - tz * sy[i];
+            double y = tz * sx[i] - tx * sz[i];
+            double z = tx * sy[i] - ty * sx[i];
+            if (x * x + y * y + z * z < 1.0e-12) {
+                ax[i] = this.bulge.x;
+                ay[i] = this.bulge.y;
+                az[i] = this.bulge.z;
+            } else {
+                double len = Math.sqrt(x * x + y * y + z * z);
+                if (len < 1.0E-4) {
+                    ax[i] = 0.0;
+                    ay[i] = 0.0;
+                    az[i] = 0.0;
+                } else {
+                    ax[i] = x / len;
+                    ay[i] = y / len;
+                    az[i] = z / len;
+                }
+            }
+        }
+        double[] taper = this.taper;
+        for (int i = 0; i <= SEGMENTS; i++) {
+            taper[i] = Math.pow(Math.sin(Math.PI * ((double) i / SEGMENTS)), 0.7);
         }
         for (int l = 0; l < LAYERS.length; l++) {
             double pull = 1.0 - 0.0015 * (l + 1);
             float la = alpha * LAYERS[l][1];
             float[] rgb = this.tint[l];
+            double layerWidth = w * LAYERS[l][0];
             for (int i = 0; i < SEGMENTS; i++) {
                 double s0 = (double) i / SEGMENTS;
                 double s1 = (double) (i + 1) / SEGMENTS;
-                Vec3 p0 = spine[i].add(across[i].scale(shake(i, t, w))).scale(pull);
-                Vec3 p1 = spine[i + 1].add(across[i + 1].scale(shake(i + 1, t, w))).scale(pull);
-                Vec3 o0 = across[i].scale(w * LAYERS[l][0] * Math.pow(Math.sin(Math.PI * s0), 0.7));
-                Vec3 o1 = across[i + 1].scale(w * LAYERS[l][0] * Math.pow(Math.sin(Math.PI * s1), 0.7));
+                double k0 = shake(i, t, w), k1 = shake(i + 1, t, w);
+                double p0x = (sx[i] + ax[i] * k0) * pull, p0y = (sy[i] + ay[i] * k0) * pull, p0z = (sz[i] + az[i] * k0) * pull;
+                double p1x = (sx[i + 1] + ax[i + 1] * k1) * pull, p1y = (sy[i + 1] + ay[i + 1] * k1) * pull, p1z = (sz[i + 1] + az[i + 1] * k1) * pull;
+                double w0 = layerWidth * taper[i], w1 = layerWidth * taper[i + 1];
+                double o0x = ax[i] * w0, o0y = ay[i] * w0, o0z = az[i] * w0;
+                double o1x = ax[i + 1] * w1, o1y = ay[i + 1] * w1, o1z = az[i + 1] * w1;
                 float ua = Mth.lerp((float) s0, getU0(), getU1());
                 float ub = Mth.lerp((float) s1, getU0(), getU1());
-                quad(vc, p0.subtract(o0), p0, p1, p1.subtract(o1), ua, ub, 0.0f, PEAK, rgb, la);
-                quad(vc, p0, p0.add(o0), p1.add(o1), p1, ua, ub, PEAK, 0.0f, rgb, la);
+                quad(vc, p0x - o0x, p0y - o0y, p0z - o0z, p0x, p0y, p0z, p1x, p1y, p1z, p1x - o1x, p1y - o1y, p1z - o1z, ua, ub, 0.0f, PEAK, rgb, la);
+                quad(vc, p0x, p0y, p0z, p0x + o0x, p0y + o0y, p0z + o0z, p1x + o1x, p1y + o1y, p1z + o1z, p1x, p1y, p1z, ua, ub, PEAK, 0.0f, rgb, la);
             }
         }
     }
@@ -110,21 +181,23 @@ public final class WoundParticle extends TextureSheetParticle {
         return this.jitter ? Math.sin(i * 12.9 + t * 7.1) * 0.6 * w : 0.0;
     }
 
-    private void quad(VertexConsumer vc, Vec3 a0, Vec3 b0, Vec3 b1, Vec3 a1, float ua, float ub, float va, float vb, float[] rgb, float alpha) {
+    private void quad(VertexConsumer vc, double a0x, double a0y, double a0z, double b0x, double b0y, double b0z,
+                      double b1x, double b1y, double b1z, double a1x, double a1y, double a1z,
+                      float ua, float ub, float va, float vb, float[] rgb, float alpha) {
         float v0 = Mth.lerp(va, getV0(), getV1());
         float v1 = Mth.lerp(vb, getV0(), getV1());
-        vertex(vc, a0, ua, v0, rgb, alpha);
-        vertex(vc, b0, ua, v1, rgb, alpha);
-        vertex(vc, b1, ub, v1, rgb, alpha);
-        vertex(vc, a1, ub, v0, rgb, alpha);
-        vertex(vc, a1, ub, v0, rgb, alpha);
-        vertex(vc, b1, ub, v1, rgb, alpha);
-        vertex(vc, b0, ua, v1, rgb, alpha);
-        vertex(vc, a0, ua, v0, rgb, alpha);
+        vertex(vc, a0x, a0y, a0z, ua, v0, rgb, alpha);
+        vertex(vc, b0x, b0y, b0z, ua, v1, rgb, alpha);
+        vertex(vc, b1x, b1y, b1z, ub, v1, rgb, alpha);
+        vertex(vc, a1x, a1y, a1z, ub, v0, rgb, alpha);
+        vertex(vc, a1x, a1y, a1z, ub, v0, rgb, alpha);
+        vertex(vc, b1x, b1y, b1z, ub, v1, rgb, alpha);
+        vertex(vc, b0x, b0y, b0z, ua, v1, rgb, alpha);
+        vertex(vc, a0x, a0y, a0z, ua, v0, rgb, alpha);
     }
 
-    private static void vertex(VertexConsumer vc, Vec3 p, float u, float v, float[] rgb, float a) {
-        vc.vertex(p.x, p.y, p.z).uv(u, v).color(rgb[0], rgb[1], rgb[2], a).uv2(LIGHT).endVertex();
+    private static void vertex(VertexConsumer vc, double x, double y, double z, float u, float v, float[] rgb, float a) {
+        vc.vertex(x, y, z).uv(u, v).color(rgb[0], rgb[1], rgb[2], a).uv2(LIGHT).endVertex();
     }
 
     private static double ease(double x) {
@@ -139,6 +212,6 @@ public final class WoundParticle extends TextureSheetParticle {
 
     @Override
     public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+        return WOUND_SHEET;
     }
 }
