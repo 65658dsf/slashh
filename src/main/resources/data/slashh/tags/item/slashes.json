@@ -1,0 +1,59 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#c:tools",
+      "required": false
+    },
+    "#minecraft:swords",
+    "#minecraft:axes",
+    {
+      "id": "#minecraft:tools",
+      "required": false
+    },
+    {
+      "id": "#c:tools/spear",
+      "required": false
+    },
+    {
+      "id": "#c:spears",
+      "required": false
+    },
+    {
+      "id": "#c:netherite_tools",
+      "required": false
+    },
+    {
+      "id": "#c:diamond_tools",
+      "required": false
+    },
+    {
+      "id": "#c:iron_tools",
+      "required": false
+    },
+    {
+      "id": "#c:gold_tools",
+      "required": false
+    },
+    {
+      "id": "#c:emerald_tools",
+      "required": false
+    },
+    {
+      "id": "#c:elvenite_tools",
+      "required": false
+    },
+    {
+      "id": "#c:voiderite_tools",
+      "required": false
+    },
+    {
+      "id": "#c:bloody_tools",
+      "required": false
+    },
+    {
+      "id": "#c:helionite_tools",
+      "required": false
+    }
+  ]
+}

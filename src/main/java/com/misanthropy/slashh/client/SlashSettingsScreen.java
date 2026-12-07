@@ -9,9 +9,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraftforge.client.ConfigScreenHandler;
-import net.minecraftforge.common.ForgeConfigSpec;
-import net.minecraftforge.fml.ModLoadingContext;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 public class SlashSettingsScreen extends Screen {
     private static final int W = 150;
@@ -23,11 +21,6 @@ public class SlashSettingsScreen extends Screen {
     public SlashSettingsScreen(Screen parent) {
         super(Component.translatable("slashh.settings.title"));
         this.parent = parent;
-    }
-
-    public static void register() {
-        ModLoadingContext.get().registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
-                () -> new ConfigScreenHandler.ConfigScreenFactory((mc, parent) -> new SlashSettingsScreen(parent)));
     }
 
     @Override
@@ -53,7 +46,7 @@ public class SlashSettingsScreen extends Screen {
         addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> onClose()).bounds(this.width / 2 - 100, y, 200, H).build());
     }
 
-    private static CycleButton<Boolean> toggle(int x, int y, String key, ForgeConfigSpec.BooleanValue value) {
+    private static CycleButton<Boolean> toggle(int x, int y, String key, ModConfigSpec.BooleanValue value) {
         return CycleButton.onOffBuilder(value.get())
                 .withTooltip(v -> Tooltip.create(Component.translatable("slashh.settings." + key + ".tip")))
                 .create(x, y, W, H, Component.translatable("slashh.settings." + key), (button, v) -> {
@@ -64,9 +57,8 @@ public class SlashSettingsScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics);
-        graphics.drawCenteredString(this.font, this.title, this.width / 2, 16, 0xFFFFFF);
         super.render(graphics, mouseX, mouseY, partialTick);
+        graphics.drawCenteredString(this.font, this.title, this.width / 2, 16, 0xFFFFFF);
     }
 
     @Override
@@ -78,11 +70,11 @@ public class SlashSettingsScreen extends Screen {
 
     private static final class Slider extends AbstractSliderButton {
         private final String key;
-        private final ForgeConfigSpec.DoubleValue config;
+        private final ModConfigSpec.DoubleValue config;
         private final double min;
         private final double max;
 
-        Slider(int x, int y, String key, ForgeConfigSpec.DoubleValue config, double min, double max) {
+        Slider(int x, int y, String key, ModConfigSpec.DoubleValue config, double min, double max) {
             super(x, y, W, H, Component.empty(), (config.get() - min) / (max - min));
             this.key = key;
             this.config = config;

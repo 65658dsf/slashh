@@ -1,4 +1,4 @@
-﻿.gradle/
+.gradle/
 build/
 out/
 bin/
@@ -30,6 +30,4 @@ desktop.ini
 curseforge/
 *.zip
 
-gradlew
-gradlew.bat
 libs/

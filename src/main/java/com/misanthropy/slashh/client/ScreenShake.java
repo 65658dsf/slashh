@@ -3,13 +3,13 @@ package com.misanthropy.slashh.client;
 import com.misanthropy.slashh.SlashClientConfig;
 import com.misanthropy.slashh.Slashh;
 import net.minecraft.util.Mth;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.ViewportEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
 
-@Mod.EventBusSubscriber(modid = Slashh.MODID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Slashh.MODID, value = Dist.CLIENT)
 public final class ScreenShake {
     private static final float MAX_DEGREES = 2.2f;
 
@@ -25,8 +25,7 @@ public final class ScreenShake {
     }
 
     @SubscribeEvent
-    public static void onTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
+    public static void onTick(ClientTickEvent.Post event) {
         prevTrauma = trauma;
         trauma = Math.max(0.0f, trauma - 0.12f);
         ticks++;

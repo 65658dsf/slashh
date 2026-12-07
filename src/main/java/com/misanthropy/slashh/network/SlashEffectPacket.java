@@ -1,15 +1,16 @@
 package com.misanthropy.slashh.network;
 
-import com.misanthropy.slashh.client.SlashClientHandler;
+import com.misanthropy.slashh.Slashh;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.DistExecutor;
-import net.minecraftforge.network.NetworkEvent;
-
-import java.util.function.Supplier;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
 
 public record SlashEffectPacket(double x, double y, double z, float rollDeg, float size, int rgb, int flags, int attacker,
-                                float dx, float dy, float dz, String animation, int target) {
+                                float dx, float dy, float dz, String animation, int target) implements CustomPacketPayload {
+    public static final Type<SlashEffectPacket> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Slashh.MODID, "slash_effect"));
+    public static final StreamCodec<FriendlyByteBuf, SlashEffectPacket> CODEC = StreamCodec.ofMember(SlashEffectPacket::encode, SlashEffectPacket::decode);
+
     public static final int CRIT = 1;
     public static final int FINISHER = 2;
     public static final int SWEEP = 4;
@@ -21,30 +22,29 @@ public record SlashEffectPacket(double x, double y, double z, float rollDeg, flo
         return (flags & flag) != 0;
     }
 
-    public static void encode(SlashEffectPacket msg, FriendlyByteBuf buf) {
-        buf.writeDouble(msg.x);
-        buf.writeDouble(msg.y);
-        buf.writeDouble(msg.z);
-        buf.writeFloat(msg.rollDeg);
-        buf.writeFloat(msg.size);
-        buf.writeInt(msg.rgb);
-        buf.writeByte(msg.flags);
-        buf.writeVarInt(msg.attacker + 1);
-        buf.writeFloat(msg.dx);
-        buf.writeFloat(msg.dy);
-        buf.writeFloat(msg.dz);
-        buf.writeUtf(msg.animation, 128);
-        buf.writeVarInt(msg.target + 1);
+    private void encode(FriendlyByteBuf buf) {
+        buf.writeDouble(x);
+        buf.writeDouble(y);
+        buf.writeDouble(z);
+        buf.writeFloat(rollDeg);
+        buf.writeFloat(size);
+        buf.writeInt(rgb);
+        buf.writeByte(flags);
+        buf.writeVarInt(attacker + 1);
+        buf.writeFloat(dx);
+        buf.writeFloat(dy);
+        buf.writeFloat(dz);
+        buf.writeUtf(animation, 128);
+        buf.writeVarInt(target + 1);
     }
 
-    public static SlashEffectPacket decode(FriendlyByteBuf buf) {
+    private static SlashEffectPacket decode(FriendlyByteBuf buf) {
         return new SlashEffectPacket(buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readFloat(), buf.readFloat(),
                 buf.readInt(), buf.readByte(), buf.readVarInt() - 1, buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readUtf(128), buf.readVarInt() - 1);
     }
 
-    public static void handle(SlashEffectPacket msg, Supplier<NetworkEvent.Context> ctx) {
-        NetworkEvent.Context context = ctx.get();
-        context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> SlashClientHandler.slash(msg)));
-        context.setPacketHandled(true);
+    @Override
+    public Type<SlashEffectPacket> type() {
+        return TYPE;
     }
 }

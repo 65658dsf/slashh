@@ -4,7 +4,7 @@ import net.bettercombat.api.AttackHand;
 import net.bettercombat.api.EntityPlayer_BetterCombat;
 import net.bettercombat.api.WeaponAttributes;
 import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.fml.ModList;
+import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Set;
@@ -20,16 +20,16 @@ public record SwingShape(String animation, boolean offHand, boolean last, float 
         return BETTER_COMBAT ? Bridge.of(player) : null;
     }
 
-    static float length(@Nullable WeaponAttributes attributes) {
-        if (attributes == null) return 1.0f;
-        String category = attributes.category() == null ? "" : attributes.category();
-        if (SMALL.contains(category)) return 0.75f;
-        if (LONG_BLADES.contains(category)) return 1.6f;
-        if (HEADS.contains(category)) return 1.3f;
-        return attributes.isTwoHanded() ? 1.5f : 1.0f;
-    }
-
     private static final class Bridge {
+        private static float length(@Nullable WeaponAttributes attributes) {
+            if (attributes == null) return 1.0f;
+            String category = attributes.category() == null ? "" : attributes.category();
+            if (SMALL.contains(category)) return 0.75f;
+            if (LONG_BLADES.contains(category)) return 1.6f;
+            if (HEADS.contains(category)) return 1.3f;
+            return attributes.isTwoHanded() ? 1.5f : 1.0f;
+        }
+
         static @Nullable SwingShape of(Player player) {
             if (!(player instanceof EntityPlayer_BetterCombat bc)) return null;
             AttackHand hand = bc.getCurrentAttack();

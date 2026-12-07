@@ -1,27 +1,27 @@
 package com.misanthropy.slashh;
 
-import net.minecraftforge.common.ForgeConfigSpec;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.config.ModConfigEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.config.ModConfigEvent;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
-@Mod.EventBusSubscriber(modid = Slashh.MODID, bus = Mod.EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = Slashh.MODID)
 public final class SlashClientConfig {
-    private static final ForgeConfigSpec.Builder BUILDER = new ForgeConfigSpec.Builder();
+    private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 
-    public static final ForgeConfigSpec.BooleanValue SHOW = BUILDER.comment("Draw slashes at all.").define("show", true);
-    public static final ForgeConfigSpec.BooleanValue CLASSIC = BUILDER.comment("Use the old pixel cut instead of the smooth one.").define("classicCuts", true);
-    public static final ForgeConfigSpec.DoubleValue SIZE = BUILDER.comment("Slash size.").defineInRange("size", 1.0, 0.4, 2.5);
-    public static final ForgeConfigSpec.DoubleValue OPACITY = BUILDER.comment("Slash opacity.").defineInRange("opacity", 1.0, 0.1, 1.0);
-    public static final ForgeConfigSpec.BooleanValue OTHERS = BUILDER.comment("Draw other players' slashes.").define("others", true);
-    public static final ForgeConfigSpec.BooleanValue COLOURS = BUILDER.comment("Colour slashes by the damage type of the hit.").define("typeColours", true);
-    public static final ForgeConfigSpec.BooleanValue FINISHERS = BUILDER.comment("Draw combo finishers as an X-cut.").define("finishers", true);
-    public static final ForgeConfigSpec.BooleanValue SWEEPS = BUILDER.comment("Draw wide arcs on the extra targets of a sweep.").define("sweeps", true);
-    public static final ForgeConfigSpec.BooleanValue SPRAY = BUILDER.comment("Blood spray on blood hits.").define("spray", true);
-    public static final ForgeConfigSpec.DoubleValue SHAKE = BUILDER.comment("Camera shake on your own crits and finishers. 0 is off.")
+    public static final ModConfigSpec.BooleanValue SHOW = BUILDER.comment("Draw slashes at all.").define("show", true);
+    public static final ModConfigSpec.BooleanValue CLASSIC = BUILDER.comment("Use the old pixel cut instead of the smooth one.").define("classicCuts", true);
+    public static final ModConfigSpec.DoubleValue SIZE = BUILDER.comment("Slash size.").defineInRange("size", 1.0, 0.4, 2.5);
+    public static final ModConfigSpec.DoubleValue OPACITY = BUILDER.comment("Slash opacity.").defineInRange("opacity", 1.0, 0.1, 1.0);
+    public static final ModConfigSpec.BooleanValue OTHERS = BUILDER.comment("Draw other players' slashes.").define("others", true);
+    public static final ModConfigSpec.BooleanValue COLOURS = BUILDER.comment("Colour slashes by the damage type of the hit.").define("typeColours", true);
+    public static final ModConfigSpec.BooleanValue FINISHERS = BUILDER.comment("Draw combo finishers as an X-cut.").define("finishers", true);
+    public static final ModConfigSpec.BooleanValue SWEEPS = BUILDER.comment("Draw wide arcs on the extra targets of a sweep.").define("sweeps", true);
+    public static final ModConfigSpec.BooleanValue SPRAY = BUILDER.comment("Blood spray on blood hits.").define("spray", true);
+    public static final ModConfigSpec.DoubleValue SHAKE = BUILDER.comment("Camera shake on your own crits and finishers. 0 is off.")
             .defineInRange("shake", 0.5, 0.0, 2.0);
 
-    public static final ForgeConfigSpec SPEC = BUILDER.build();
+    public static final ModConfigSpec SPEC = BUILDER.build();
 
     public static volatile boolean show = true;
     public static volatile boolean classic = false;
@@ -50,7 +50,16 @@ public final class SlashClientConfig {
     }
 
     @SubscribeEvent
-    static void onLoad(ModConfigEvent event) {
+    static void onLoad(ModConfigEvent.Loading event) {
+        update(event);
+    }
+
+    @SubscribeEvent
+    static void onReload(ModConfigEvent.Reloading event) {
+        update(event);
+    }
+
+    private static void update(ModConfigEvent event) {
         if (event.getConfig().getSpec() == SPEC) bake();
     }
 }

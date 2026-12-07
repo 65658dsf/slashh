@@ -5,7 +5,6 @@ import com.misanthropy.slashh.Slashh;
 import com.misanthropy.slashh.compat.CritHelper;
 import com.misanthropy.slashh.compat.SwingShape;
 import com.misanthropy.slashh.network.SlashEffectPacket;
-import com.misanthropy.slashh.network.SlashNetwork;
 import com.misanthropy.slashh.network.SlashReleasePacket;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.core.registries.Registries;
@@ -20,19 +19,20 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.entity.living.LivingHurtEvent;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.network.PacketDistributor;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.damagesource.DamageContainer;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-@Mod.EventBusSubscriber(modid = Slashh.MODID)
+@EventBusSubscriber(modid = Slashh.MODID)
 public final class CombatEventHandler {
     public static final TagKey<Item> SLASHES = tag("slashes");
     public static final TagKey<Item> NO_SLASH = tag("no_slash");
@@ -54,7 +54,7 @@ public final class CombatEventHandler {
     private CombatEventHandler() {}
 
     private static TagKey<Item> tag(String path) {
-        return TagKey.create(Registries.ITEM, new ResourceLocation(Slashh.MODID, path));
+        return TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(Slashh.MODID, path));
     }
 
     public static boolean slashes(ItemStack weapon) {
@@ -71,12 +71,16 @@ public final class CombatEventHandler {
     }
 
     @SubscribeEvent(priority = EventPriority.LOW)
-    public static void onLivingHurt(LivingHurtEvent event) {
+    public static void onLivingHurt(LivingDamageEvent.Pre event) {
         LivingEntity target = event.getEntity();
         if (target.level().isClientSide) return;
         Tint tint = takeTint(target);
         if (!(event.getSource().getDirectEntity() instanceof Player player) || target == player) return;
-        send(player, target, event.getAmount(), tint, 0, 1.0f);
+        // Scale by the hit before armor and magic, after shields and hurt cooldown.
+        DamageContainer damage = event.getContainer();
+        float amount = damage.getNewDamage() + damage.getReduction(DamageContainer.Reduction.ARMOR)
+                + damage.getReduction(DamageContainer.Reduction.MOB_EFFECTS) + damage.getReduction(DamageContainer.Reduction.ENCHANTMENTS);
+        send(player, target, amount, tint, 0, 1.0f);
     }
 
     public static void hold(Player player, LivingEntity target, float amount) {
@@ -90,7 +94,7 @@ public final class CombatEventHandler {
 
     public static void release(Player player, int target) {
         if (player.level().isClientSide) return;
-        SlashNetwork.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), new SlashReleasePacket(player.getId(), target));
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new SlashReleasePacket(player.getId(), target));
     }
 
     private static long now(LivingEntity entity) {
@@ -152,7 +156,7 @@ public final class CombatEventHandler {
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getLookAngle();
         Vec3 pos = impact(target, eye, look);
-        SlashNetwork.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> target),
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(target,
                 new SlashEffectPacket(pos.x, pos.y, pos.z, rollDeg, size, rgb, flags, player.getId(), (float) look.x, (float) look.y, (float) look.z,
                         shape == null ? "" : shape.animation(), target.getId()));
     }

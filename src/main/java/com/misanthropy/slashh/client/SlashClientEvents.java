@@ -4,28 +4,32 @@ import com.misanthropy.slashh.Slashh;
 import com.misanthropy.slashh.particle.ModParticles;
 import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
-import net.minecraftforge.client.event.RegisterParticleProvidersEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 
-@Mod.EventBusSubscriber(modid = Slashh.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@Mod(value = Slashh.MODID, dist = Dist.CLIENT)
 public final class SlashClientEvents {
     static SpriteSet slash;
     static SpriteSet crit;
     static SpriteSet droplet;
     static SpriteSet wound;
 
-    private SlashClientEvents() {}
+    public SlashClientEvents(IEventBus modBus, ModContainer container) {
+        modBus.addListener(SlashClientEvents::registerReloadListeners);
+        modBus.addListener(SlashClientEvents::registerParticleProviders);
+        container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new SlashSettingsScreen(parent));
+    }
 
-    @SubscribeEvent
-    public static void registerReloadListeners(RegisterClientReloadListenersEvent event) {
+    private static void registerReloadListeners(RegisterClientReloadListenersEvent event) {
         event.registerReloadListener((ResourceManagerReloadListener) SwingSpecs::reload);
     }
 
-    @SubscribeEvent
-    public static void registerParticleProviders(RegisterParticleProvidersEvent event) {
+    private static void registerParticleProviders(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(ModParticles.SLASH.get(), set -> {
             slash = set;
             return (type, level, x, y, z, dx, dy, dz) -> null;

@@ -1,0 +1,32 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "${mod_license}"
+issueTrackerURL = "https://github.com/65658dsf/slashh/issues"
+
+[[mods]]
+modId = "${mod_id}"
+version = "${mod_version}"
+displayName = "${mod_name}"
+displayURL = "https://github.com/65658dsf/slashh"
+authors = "${mod_authors}"
+credits = "Original Slashh mod by Misanthropy"
+description = "${mod_description}"
+
+[[dependencies.${mod_id}]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neo_version},)"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "minecraft"
+type = "required"
+versionRange = "[${minecraft_version}]"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "bettercombatadditions"
+type = "optional"
+versionRange = "[0.3,)"
+ordering = "AFTER"
+side = "BOTH"

@@ -1,16 +1,14 @@
 package com.misanthropy.slashh.particle;
 
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.client.particle.TextureSheetParticle;
-import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -25,17 +23,7 @@ public final class WoundParticle extends TextureSheetParticle {
     private static final double HOLD_AT = 1.5;
     private static final int MAX_HELD = 12000;
     private static final float[][] LAYERS = {{2.3f, 0.38f, 0.0f}, {1.0f, 0.95f, 0.0f}, {0.42f, 1.0f, 0.9f}};
-    private static final ParticleRenderType WOUND_SHEET = new ParticleRenderType() {
-        @Override
-        public void begin(BufferBuilder builder, TextureManager textures) {
-            ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT.begin(builder, textures);
-        }
-
-        @Override
-        public void end(Tesselator tesselator) {
-            ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT.end(tesselator);
-        }
-    };
+    private static final ParticleRenderType WOUND_SHEET = ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT::begin;
 
     private final @Nullable Entity anchor;
     private final Vec3 offset;
@@ -197,7 +185,7 @@ public final class WoundParticle extends TextureSheetParticle {
     }
 
     private static void vertex(VertexConsumer vc, double x, double y, double z, float u, float v, float[] rgb, float a) {
-        vc.vertex(x, y, z).uv(u, v).color(rgb[0], rgb[1], rgb[2], a).uv2(LIGHT).endVertex();
+        vc.addVertex((float) x, (float) y, (float) z).setUv(u, v).setColor(rgb[0], rgb[1], rgb[2], a).setLight(LIGHT);
     }
 
     private static double ease(double x) {
@@ -206,8 +194,8 @@ public final class WoundParticle extends TextureSheetParticle {
     }
 
     @Override
-    public boolean shouldCull() {
-        return false;
+    public AABB getRenderBoundingBox(float partialTick) {
+        return AABB.INFINITE;
     }
 
     @Override

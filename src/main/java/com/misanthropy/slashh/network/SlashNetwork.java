@@ -1,25 +1,38 @@
 package com.misanthropy.slashh.network;
 
 import com.misanthropy.slashh.Slashh;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.network.NetworkRegistry;
-import net.minecraftforge.network.simple.SimpleChannel;
+import com.misanthropy.slashh.client.SlashClientHandler;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
+@EventBusSubscriber(modid = Slashh.MODID)
 public final class SlashNetwork {
-    private static final String PROTOCOL_VERSION = "7";
-
-    public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            new ResourceLocation(Slashh.MODID, "main"),
-            () -> PROTOCOL_VERSION,
-
-            v -> PROTOCOL_VERSION.equals(v) || NetworkRegistry.ABSENT.version().equals(v),
-            PROTOCOL_VERSION::equals
-    );
-
     private SlashNetwork() {}
 
-    public static void register() {
-        CHANNEL.registerMessage(0, SlashEffectPacket.class, SlashEffectPacket::encode, SlashEffectPacket::decode, SlashEffectPacket::handle);
-        CHANNEL.registerMessage(1, SlashReleasePacket.class, SlashReleasePacket::encode, SlashReleasePacket::decode, SlashReleasePacket::handle);
+    @SubscribeEvent
+    public static void register(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar registrar = event.registrar("7");
+        // A client can join a server without Slashh. A Slashh server sends both effects to its players.
+        if (FMLEnvironment.dist.isClient()) registrar = registrar.optional();
+        registrar.playToClient(SlashEffectPacket.TYPE, SlashEffectPacket.CODEC,
+                (packet, context) -> SlashClientHandler.slash(packet));
+        registrar.playToClient(SlashReleasePacket.TYPE, SlashReleasePacket.CODEC,
+                (packet, context) -> SlashClientHandler.release(packet.attacker(), packet.target()));
+    }
+
+    // LAN hosts share the client's optional payload registration.
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && !player.server.isDedicatedServer()
+                && !player.connection.getConnection().isMemoryConnection()
+                && (!player.connection.hasChannel(SlashEffectPacket.TYPE) || !player.connection.hasChannel(SlashReleasePacket.TYPE))) {
+            player.connection.disconnect(Component.literal("This server requires Slashh."));
+        }
     }
 }
