@@ -91,7 +91,7 @@ public class SlashSettingsScreen extends Screen {
         protected void updateMessage() {
             double v = current();
             Component shown = v <= 0.0 ? CommonComponents.OPTION_OFF : Component.literal(Math.round(v * 100) + "%");
-            setMessage(Component.translatable("slashh.settings." + this.key).append(": ").append(shown));
+            setMessage(CommonComponents.optionNameValue(Component.translatable("slashh.settings." + this.key), shown));
         }
 
         @Override

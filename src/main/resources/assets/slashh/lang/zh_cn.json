@@ -1,0 +1,20 @@
+{
+  "slashh.settings.title": "Slashh 斩击特效设置",
+  "slashh.settings.show": "显示斩击特效",
+  "slashh.settings.show.tip": "近战命中目标时显示斩击特效。",
+  "slashh.settings.others": "其他玩家的斩击",
+  "slashh.settings.others.tip": "其他玩家击中目标时也显示斩击特效。",
+  "slashh.settings.size": "斩痕大小",
+  "slashh.settings.opacity": "不透明度",
+  "slashh.settings.shake": "镜头震动",
+  "slashh.settings.colours": "按伤害类型着色",
+  "slashh.settings.colours.tip": "斩痕颜色随伤害类型变化，例如火焰为橙色，冰霜为浅蓝色。",
+  "slashh.settings.finishers": "连招终结技",
+  "slashh.settings.finishers.tip": "连招的最后一击会留下交叉的斩痕。",
+  "slashh.settings.sweeps": "横扫弧光",
+  "slashh.settings.sweeps.tip": "横扫同时击中多个目标时，在次要目标身上显示宽阔的弧形斩痕。",
+  "slashh.settings.spray": "血滴飞溅",
+  "slashh.settings.spray.tip": "造成鲜血伤害或触发流血爆发时，目标身上会溅出血滴。",
+  "slashh.settings.classic": "经典像素斩痕",
+  "slashh.settings.classic.tip": "开启时使用像素风格的斩痕，关闭时使用平滑斩痕。"
+}

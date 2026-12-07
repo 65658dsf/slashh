@@ -8,6 +8,10 @@
     "#minecraft:swords",
     "#minecraft:axes",
     {
+      "id": "#simplyswords:swords",
+      "required": false
+    },
+    {
       "id": "#minecraft:tools",
       "required": false
     },
