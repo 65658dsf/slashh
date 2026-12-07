@@ -1,4 +1,6 @@
-# Slashh
+# Slashh (NeoForge Port)
+
+Community port of [Slashh](https://www.curseforge.com/minecraft/mc-mods/slashh) by Misanthropy. NingMeng123 maintains the NeoForge port.
 
 Slashh adds particles to melee hits with swords, axes and other items in the `slashh:slashes` tag. The `slashh:no_slash` tag excludes pickaxes, shovels and hoes by default. Critical hits, sweeps and combo finishers have their own effects.
 
