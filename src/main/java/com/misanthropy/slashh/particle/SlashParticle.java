@@ -12,6 +12,8 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 public class SlashParticle extends TextureSheetParticle {
+    // Keep custom slash geometry in the same translucent batch as wounds.
+    static final ParticleRenderType SLASH_SHEET = ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT::begin;
     private static final int FULL_BRIGHT = 0xF000F0;
 
     private final SpriteSet sprites;
@@ -36,6 +38,8 @@ public class SlashParticle extends TextureSheetParticle {
         this.xd = this.yd = this.zd = 0.0;
         this.roll = this.oRoll = (float) Math.toRadians(rollDeg);
         this.quadSize = size;
+        float diameter = 2.0f * size * (1.0f + grow * 0.5f) * Math.max(1.0f, aspect);
+        setSize(diameter, diameter);
         this.alpha = delay > 0 ? 0.0f : alpha;
         if (rgb >= 0) setColor(((rgb >> 16) & 255) / 255.0f, ((rgb >> 8) & 255) / 255.0f, (rgb & 255) / 255.0f);
         setSprite(sprites.get(0, lifetime));
@@ -63,26 +67,30 @@ public class SlashParticle extends TextureSheetParticle {
     }
 
     @Override
-    public void render(VertexConsumer buffer, Camera camera, float partialTicks) {
+    public void render(VertexConsumer buffer, Camera camera, float partialTick) {
         if (this.alpha <= 0.0f) return;
+        if (this.aspect == 1.0f) {
+            super.render(buffer, camera, partialTick);
+            return;
+        }
+
+        Quaternionf rotation = new Quaternionf(camera.rotation()).rotateZ(Mth.lerp(partialTick, this.oRoll, this.roll));
         Vec3 cam = camera.getPosition();
-        float px = (float) (Mth.lerp(partialTicks, this.xo, this.x) - cam.x());
-        float py = (float) (Mth.lerp(partialTicks, this.yo, this.y) - cam.y());
-        float pz = (float) (Mth.lerp(partialTicks, this.zo, this.z) - cam.z());
-        Quaternionf rotation = new Quaternionf(camera.rotation()).rotateZ(Mth.lerp(partialTicks, this.oRoll, this.roll));
-        float size = getQuadSize(partialTicks);
-        Vector3f[] corners = {
-                new Vector3f(-this.aspect, -1.0f, 0.0f), new Vector3f(-this.aspect, 1.0f, 0.0f),
-                new Vector3f(this.aspect, 1.0f, 0.0f), new Vector3f(this.aspect, -1.0f, 0.0f)};
-        for (Vector3f corner : corners) corner.rotate(rotation).mul(size).add(px, py, pz);
-        float u0 = getU0();
-        float u1 = getU1();
-        float v0 = getV0();
-        float v1 = getV1();
-        buffer.addVertex(corners[0].x(), corners[0].y(), corners[0].z()).setUv(u1, v1).setColor(this.rCol, this.gCol, this.bCol, this.alpha).setLight(FULL_BRIGHT);
-        buffer.addVertex(corners[1].x(), corners[1].y(), corners[1].z()).setUv(u1, v0).setColor(this.rCol, this.gCol, this.bCol, this.alpha).setLight(FULL_BRIGHT);
-        buffer.addVertex(corners[2].x(), corners[2].y(), corners[2].z()).setUv(u0, v0).setColor(this.rCol, this.gCol, this.bCol, this.alpha).setLight(FULL_BRIGHT);
-        buffer.addVertex(corners[3].x(), corners[3].y(), corners[3].z()).setUv(u0, v1).setColor(this.rCol, this.gCol, this.bCol, this.alpha).setLight(FULL_BRIGHT);
+        float x = (float) (Mth.lerp(partialTick, this.xo, this.x) - cam.x);
+        float y = (float) (Mth.lerp(partialTick, this.yo, this.y) - cam.y);
+        float z = (float) (Mth.lerp(partialTick, this.zo, this.z) - cam.z);
+        float height = getQuadSize(partialTick);
+        float width = height * this.aspect;
+        // Keep Minecraft's front-face winding and UVs when widening sweep attacks.
+        Vector3f corner = new Vector3f();
+        vertex(buffer, corner.set(width, -height, 0).rotate(rotation).add(x, y, z), getU1(), getV1());
+        vertex(buffer, corner.set(width, height, 0).rotate(rotation).add(x, y, z), getU1(), getV0());
+        vertex(buffer, corner.set(-width, height, 0).rotate(rotation).add(x, y, z), getU0(), getV0());
+        vertex(buffer, corner.set(-width, -height, 0).rotate(rotation).add(x, y, z), getU0(), getV1());
+    }
+
+    private void vertex(VertexConsumer buffer, Vector3f pos, float u, float v) {
+        buffer.addVertex(pos.x, pos.y, pos.z).setUv(u, v).setColor(this.rCol, this.gCol, this.bCol, this.alpha).setLight(FULL_BRIGHT);
     }
 
     @Override
@@ -92,6 +100,6 @@ public class SlashParticle extends TextureSheetParticle {
 
     @Override
     public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+        return SLASH_SHEET;
     }
 }

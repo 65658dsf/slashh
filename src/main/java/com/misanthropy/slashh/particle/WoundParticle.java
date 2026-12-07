@@ -23,7 +23,6 @@ public final class WoundParticle extends TextureSheetParticle {
     private static final double HOLD_AT = 1.5;
     private static final int MAX_HELD = 12000;
     private static final float[][] LAYERS = {{2.3f, 0.38f, 0.0f}, {1.0f, 0.95f, 0.0f}, {0.42f, 1.0f, 0.9f}};
-    private static final ParticleRenderType WOUND_SHEET = ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT::begin;
 
     private final @Nullable Entity anchor;
     private final Vec3 offset;
@@ -200,6 +199,6 @@ public final class WoundParticle extends TextureSheetParticle {
 
     @Override
     public ParticleRenderType getRenderType() {
-        return WOUND_SHEET;
+        return SlashParticle.SLASH_SHEET;
     }
 }
